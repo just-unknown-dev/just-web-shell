@@ -1,0 +1,21 @@
+# A .pubignore replaces .gitignore when publishing, so this lists both.
+# Anchored with a leading "/": lib/src/build/ and test/build/ are source.
+
+# Dart tool output
+/.dart_tool/
+/build/
+/coverage/
+/doc/api/
+/pubspec.lock
+
+# Editors
+.idea/
+.vscode/
+*.iml
+
+# Git and OS files
+.git/
+.gitignore
+.gitattributes
+.DS_Store
+Thumbs.db

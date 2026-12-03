@@ -13,21 +13,29 @@ final class MetaTag {
   const MetaTag.property(this.key, this.content) : _attribute = 'property';
 
   final String _attribute;
+
+  /// Its `name` or `property`: `theme-color`, `og:video`…
   final String key;
+
+  /// Its `content`.
   final String content;
 
+  /// The tag, its values escaped.
   String render() =>
       '<meta $_attribute="${escapeHtml(key)}" content="${escapeHtml(content)}">';
 }
 
 /// A `<link>` tag: a preload, an alternate version, a feed.
 final class LinkTag {
+  /// `<link rel="[rel]" href="[href]">`, with the other attributes given.
   const LinkTag(
     this.rel,
     this.href, {
     this.type,
     this.as,
     this.title,
+    this.hreflang,
+    this.media,
     this.crossOrigin = false,
   });
 
@@ -36,15 +44,35 @@ final class LinkTag {
     : rel = 'preload',
       as = 'font',
       title = null,
+      hreflang = null,
+      media = null,
       crossOrigin = true;
 
+  /// How the target relates to the page: `preload`, `alternate`, `icon`…
   final String rel;
+
+  /// Where it is.
   final String href;
+
+  /// Its MIME type: `font/woff2`, `text/markdown`…
   final String? type;
+
+  /// What a preload fetches: `font`, `image`, `style`…
   final String? as;
+
+  /// Its title, for an alternate or a feed.
   final String? title;
+
+  /// The language of an alternate version (`de`, `x-default`).
+  final String? hreflang;
+
+  /// The media it applies to (`(prefers-color-scheme: dark)`).
+  final String? media;
+
+  /// Whether it is fetched in CORS mode (`crossorigin`): fonts must be.
   final bool crossOrigin;
 
+  /// The tag, its values escaped.
   String render() {
     final b = StringBuffer(
       '<link rel="${escapeHtml(rel)}" href="${escapeHtml(href)}"',
@@ -52,6 +80,8 @@ final class LinkTag {
     if (as != null) b.write(' as="${escapeHtml(as)}"');
     if (type != null) b.write(' type="${escapeHtml(type)}"');
     if (title != null) b.write(' title="${escapeHtml(title)}"');
+    if (hreflang != null) b.write(' hreflang="${escapeHtml(hreflang)}"');
+    if (media != null) b.write(' media="${escapeHtml(media)}"');
     if (crossOrigin) b.write(' crossorigin');
     b.write('>');
     return b.toString();
@@ -61,6 +91,7 @@ final class LinkTag {
 /// What one page's `<head>` says: title, description, canonical URL,
 /// robots, share tags (Open Graph, Twitter) and a JSON-LD graph.
 final class PageHead {
+  /// The head of the page at [path].
   const PageHead({
     required this.path,
     required this.title,
@@ -73,7 +104,8 @@ final class PageHead {
     this.links = const [],
   });
 
-  /// Where the page lives; its canonical URL is this on the site.
+  /// Where the page lives (`/docs/ecs`); its canonical URL is this on the
+  /// site.
   final String path;
 
   /// The document title.
@@ -93,7 +125,7 @@ final class PageHead {
   /// Its share picture; the site's when null.
   final ShareImage? image;
 
-  /// Its JSON-LD nodes, written as one `@graph`.
+  /// Its JSON-LD nodes ([JsonLd]), written as one `@graph`.
   final List<Map<String, Object?>> jsonLd;
 
   /// More `<meta>` tags.
@@ -105,32 +137,32 @@ final class PageHead {
   /// Its canonical URL on [site].
   String canonical(SiteIdentity site) => site.absolute(path);
 
-  /// The same head with [links] added (a site's font preloads, say).
-  PageHead withLinks(List<LinkTag> more) => more.isEmpty
-      ? this
-      : PageHead(
-          path: path,
-          title: title,
-          description: description,
-          noindex: noindex,
-          ogType: ogType,
-          image: image,
-          jsonLd: jsonLd,
-          meta: meta,
-          links: [...links, ...more],
-        );
+  /// Its `robots` meta value.
+  String get robots =>
+      noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
 
-  /// The same head, kept out of search results.
-  PageHead asNoindex() => PageHead(
-    path: path,
-    title: title,
-    description: description,
-    noindex: true,
-    ogType: ogType,
-    image: image,
-    jsonLd: jsonLd,
-    meta: meta,
-    links: links,
+  /// The same head with the values given changed. ([image] cannot be set
+  /// back to null this way.)
+  PageHead copyWith({
+    String? path,
+    String? title,
+    String? description,
+    bool? noindex,
+    String? ogType,
+    ShareImage? image,
+    List<Map<String, Object?>>? jsonLd,
+    List<MetaTag>? meta,
+    List<LinkTag>? links,
+  }) => PageHead(
+    path: path ?? this.path,
+    title: title ?? this.title,
+    description: description ?? this.description,
+    noindex: noindex ?? this.noindex,
+    ogType: ogType ?? this.ogType,
+    image: image ?? this.image,
+    jsonLd: jsonLd ?? this.jsonLd,
+    meta: meta ?? this.meta,
+    links: links ?? this.links,
   );
 
   /// The tags, one per line, indented for `<head>`.
@@ -140,7 +172,7 @@ final class PageHead {
     final lines = <String>[
       '<title>${escapeHtml(title)}</title>',
       '<meta name="description" content="${escapeHtml(description)}">',
-      '<meta name="robots" content="${noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'}">',
+      '<meta name="robots" content="$robots">',
       if (!noindex) '<link rel="canonical" href="${escapeHtml(url)}">',
       '<meta property="og:type" content="${escapeHtml(ogType)}">',
       '<meta property="og:site_name" content="${escapeHtml(site.name)}">',

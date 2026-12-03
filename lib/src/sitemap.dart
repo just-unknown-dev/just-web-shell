@@ -1,19 +1,26 @@
 import 'html.dart';
 import 'site_identity.dart';
 
-/// [d] as `yyyy-mm-dd`.
+/// [d] as `yyyy-mm-dd`, in [d]'s own time zone.
 String isoDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-'
     '${d.month.toString().padLeft(2, '0')}-'
     '${d.day.toString().padLeft(2, '0')}';
 
-/// One `<url>` of a sitemap: the page at [path], changed on [lastmod],
-/// ranked [priority] from 0 to 1.
+/// One `<url>` of a sitemap: the page at [path], last changed on
+/// [lastmod], ranked [priority] from 0 to 1.
 final class SitemapEntry {
-  const SitemapEntry(this.path, {required this.lastmod, this.priority = 0.5});
+  /// The page at [path].
+  const SitemapEntry(this.path, {this.lastmod, this.priority = 0.5})
+    : assert(priority >= 0 && priority <= 1);
 
+  /// Where the page lives on the site.
   final String path;
-  final DateTime lastmod;
+
+  /// When its content last changed; left out when null.
+  final DateTime? lastmod;
+
+  /// Its rank among the site's pages, 0 to 1.
   final double priority;
 }
 
@@ -25,8 +32,11 @@ String buildSitemap(SiteIdentity site, List<SitemapEntry> entries) {
   for (final e in entries) {
     b
       ..writeln('  <url>')
-      ..writeln('    <loc>${escapeHtml(site.absolute(e.path))}</loc>')
-      ..writeln('    <lastmod>${isoDate(e.lastmod)}</lastmod>')
+      ..writeln('    <loc>${escapeHtml(site.absolute(e.path))}</loc>');
+    if (e.lastmod case final lastmod?) {
+      b.writeln('    <lastmod>${isoDate(lastmod)}</lastmod>');
+    }
+    b
       ..writeln('    <priority>${e.priority.toStringAsFixed(1)}</priority>')
       ..writeln('  </url>');
   }

@@ -1,3 +1,6 @@
-.dart_tool/
-build/
-pubspec.lock
+# Anchored with a leading "/": lib/src/build/ and test/build/ are source.
+/.dart_tool/
+/build/
+/coverage/
+/doc/api/
+/pubspec.lock

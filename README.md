@@ -1,5 +1,8 @@
 # just_web_shell
 
+[![pub package](https://img.shields.io/pub/v/just_web_shell.svg)](https://pub.dev/packages/just_web_shell)
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+
 Fast first load and SEO for Flutter web, in pure Dart.
 
 A Flutter web app is one empty `index.html` until the engine has downloaded
@@ -23,7 +26,8 @@ package that builds pages, and the Flutter app itself can all use it.
 2. **Flutter starts behind it.** On its first frame, the `flutter-first-frame`
    event fades the HTML out (`ShellTemplate.handoffScript`).
 3. **Moving around** happens in Flutter. `applyHead` keeps the title,
-   description, canonical URL and share tags right on every navigation.
+   description, robots, canonical URL and share tags right on every
+   navigation.
 
 The words in the HTML should come from the same source as the Flutter views
 (a pure Dart content file both import), so the page doesn't change when
@@ -31,12 +35,10 @@ Flutter takes over.
 
 ## Set up a site
 
-Add it (a path or git dependency for now):
+Add it to your Flutter app:
 
-```yaml
-dependencies:
-  just_web_shell:
-    path: ../just_web_shell
+```sh
+flutter pub add just_web_shell
 ```
 
 ### 1. `web/index.html`
@@ -60,6 +62,7 @@ from `ShellTemplate.starterIndexHtml(...)`, or add them to your own:
 </body>
 ```
 
+Each marker appears once, and the body slot sits inside the shell `<div>`.
 `flutter run` shows what sits between each pair of markers.
 
 ### 2. `tool/build.dart`
@@ -99,17 +102,22 @@ writes the pages around its `index.html` and the hosting rules into
 WebAssembly, and `--base-url` builds for a preview address. Deploy
 `build/web` as usual.
 
+A site that cannot be built (a template without its slots, two pages in one
+file, a path outside the site) stops the build with a `WebShellException`
+saying what is wrong.
+
 ### 3. The app
 
 Keep `<head>` right as the app changes page:
 
 ```dart
-import 'package:just_web_shell/head.dart';
+import 'package:just_web_shell/just_web_shell.dart';
 
 router.addListener(() => applyHead(site, headFor(router.currentPath)));
 ```
 
-`MaterialApp` writes its `title` to the tab on every build, so give it
+`applyHead` does nothing off the web, so tests and other platforms can call
+it. `MaterialApp` writes its `title` to the tab on every build, so give it
 `onGenerateTitle` with the current page's title instead.
 
 To keep the HTML on screen until the real first frame is ready, rather than
@@ -147,9 +155,8 @@ They are served from `/static/fonts/<name>.<hash>.woff2`, which
 
 | Library | |
 |---|---|
-| `just_web_shell.dart` | `ShellTemplate`, `PageHead`, `MetaTag`, `LinkTag`, `JsonLd`, `ShellSite`, `ShellPage`, `buildSitemap`, `buildRobots`, `WebFontSet`, `WebFont`, `hashedName`, `HostingRules`, `CacheRule`, and HTML helpers (`escapeHtml`, `safeHref`, `htmlLink`…). Pure Dart; runs anywhere. |
-| `build.dart` | All of the above, plus `ShellBuild`, `buildFlutterWeb`, `loadWebFonts`, `writeSiteFiles` and `writeFirebaseHosting`. Uses `dart:io`. |
-| `head.dart` | `applyHead`, for the app. Uses `package:web` on the web and does nothing elsewhere, so tests can call it. |
+| `just_web_shell.dart` | `ShellTemplate`, `PageHead`, `MetaTag`, `LinkTag`, `JsonLd`, `ShellSite`, `ShellPage`, `buildSitemap`, `buildRobots`, `WebFontSet`, `WebFont`, `hashedName`, `HostingRules`, `CacheRule`, `applyHead`, `WebShellException`, and HTML helpers (`escapeHtml`, `safeHref`, `htmlLink`…). Runs anywhere: the web (JavaScript and WebAssembly), the Dart VM and Flutter. |
+| `build.dart` | All of the above, plus `ShellBuild`, `buildFlutterWeb`, `loadWebFonts`, `writeSiteFiles` and `writeFirebaseHosting`. Uses `dart:io`, for build scripts. |
 
 `dart run example/example.dart` builds a two-page site in memory and prints
 it.
@@ -159,24 +166,45 @@ it.
 - **Hosting.** `ShellSite` writes `/x` as `x.html` and expects clean URLs, a
   real 404 (`404.html`) and no catch-all rewrite to `index.html`.
   `HostingRules.firebase()` sets this up for Firebase Hosting. On another
-  host, set up the same: Cloudflare Pages does it on its own.
+  host, set up the same: Cloudflare Pages does it on its own. The site is
+  served from the root of its host.
+- **`firebase.json`.** The build replaces the keys of the `hosting` section
+  it owns (`public`, `cleanUrls`, `trailingSlash`, `ignore`, `redirects`,
+  `headers`) and keeps the rest (`site`, `target`, `predeploy`,
+  `rewrites`…). With several sites, pass `ShellBuild.firebaseSite`.
 - **Regex rules.** `HostingRules` writes every redirect and header as a
   regex. `firebase serve` on Windows ignores glob rules, and it matches
   header regexes against the file's path, so path-based cache headers only
   show once deployed.
+- **Sitemap dates.** A page's `<lastmod>` is its `ShellPage.lastModified`.
+  Search engines ignore a date that is always the day of the build, so
+  `ShellSite.buildDate` is only used for pages without their own when you
+  pass it.
+- **Links.** `htmlLink` and `safeHref` refuse `javascript:`, `data:` and
+  other schemes; an unsafe link becomes plain text. Links to other sites
+  open in a new tab.
 - **The HTML leaves after Flutter's first frame.** Search engines index it
   from the page as served. Google's rendering pass sees the Flutter app.
 - **No service worker.** `buildFlutterWeb` passes `--pwa-strategy=none`,
   which Flutter warns is deprecated. It is still the only way to avoid the
   default offline-first worker, which would serve stale pages. The empty
   worker it writes also replaces one an earlier build installed.
-- **Windows builds.** `buildFlutterWeb` empties the output folder first.
-  After a build with other settings, Flutter deletes files from the previous
-  build that it doesn't recognise, comparing paths by case. `d:\` and `D:\`
-  then count as different, and it can delete files from `web/` it has just
-  copied.
+- **Windows builds.** `buildFlutterWeb` empties the output folder first (and
+  refuses to empty the project or a drive). After a build with other
+  settings, Flutter deletes files from the previous build that it doesn't
+  recognise, comparing paths by case. `d:\` and `D:\` then count as
+  different, and it can delete files from `web/` it has just copied.
 
 ## Used by
 
-- [engine.justunknown.com](https://engine.justunknown.com)
-  (`just_game_engine_site`): `lib/site_builder/` and `tool/build.dart`.
+- [engine.justunknown.com](https://engine.justunknown.com), the Just Game
+  Engine site.
+
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md)
+and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+BSD 3-Clause. See [LICENSE](LICENSE).

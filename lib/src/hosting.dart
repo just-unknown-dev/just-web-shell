@@ -1,9 +1,13 @@
 /// A `Cache-Control` value for the paths matching [pattern], a regular
 /// expression (RE2) on the URL path.
 final class CacheRule {
+  /// The paths matching [pattern] get [cacheControl].
   const CacheRule(this.pattern, this.cacheControl);
 
+  /// A regular expression on the path: `^/static/`, `\.wasm$`.
   final String pattern;
+
+  /// The `Cache-Control` header's value.
   final String cacheControl;
 }
 
@@ -14,6 +18,8 @@ final class CacheRule {
 /// them as well as globs, and `firebase serve` on Windows applies only
 /// regexes, so what you try locally is what you deploy.
 final class HostingRules {
+  /// The rules: [redirects], [cache] rules and the [headers] every response
+  /// gets.
   const HostingRules({
     this.redirects = const {},
     this.cache = flutterCache,
@@ -48,14 +54,19 @@ final class HostingRules {
   /// Old paths and where they moved to, answered with a 301.
   final Map<String, String> redirects;
 
+  /// `Cache-Control` by path: [flutterCache] unless given. Keep the
+  /// patterns apart, so no path matches two of them.
   final List<CacheRule> cache;
+
+  /// Headers every response gets: [securityHeaders] unless given.
   final Map<String, String> headers;
 
   /// [path] as a regular expression matching it alone.
   static String exactly(String path) =>
       '^${path.replaceAllMapped(RegExp(r'[.^$*+?()\[\]{}|\\]'), (m) => '\\${m[0]}')}\$';
 
-  /// Firebase Hosting's `hosting` section, serving [public]: clean URLs
+  /// Firebase Hosting's `hosting` section, serving the folder [public]
+  /// (without the files matching [ignore]): clean URLs
   /// (`/docs/ecs` is `docs/ecs.html`), no trailing slash, a 404 for unknown
   /// paths (no catch-all rewrite), the redirects and the headers.
   Map<String, Object?> firebase({

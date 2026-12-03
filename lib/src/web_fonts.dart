@@ -11,6 +11,7 @@ String hashedName(String stem, String extension, List<int> bytes) =>
 /// file named [file] (without `.woff2`). [preload] fetches it with the page,
 /// for the faces the first screen shows.
 final class WebFont {
+  /// The face of [family] at [weight], from [file]`.woff2`.
   const WebFont(
     this.family,
     this.weight,
@@ -19,10 +20,19 @@ final class WebFont {
     this.preload = false,
   });
 
+  /// Its CSS `font-family`: the name the pages' CSS asks for.
   final String family;
+
+  /// Its `font-weight`: 400, 600…
   final int weight;
+
+  /// Its `font-style`: `normal` or `italic`.
   final String style;
+
+  /// Its file's name, without `.woff2`.
   final String file;
+
+  /// Whether the pages preload it.
   final bool preload;
 
   @override
@@ -55,22 +65,35 @@ final class WebFontSet {
        },
        _extras = extras;
 
+  /// Where the fonts are served, from the site's root (no leading `/`).
   final String folder;
   final Map<WebFont, (String, List<int>)> _faces;
   final Map<String, List<int>> _extras;
 
+  /// The faces, in the order given.
   Iterable<WebFont> get fonts => _faces.keys;
 
-  /// Where [font] is served, from the site's root.
-  String pathOf(WebFont font) => '$folder/${_faces[font]!.$1}';
+  /// Where [font] is served, from the site's root. Throws an
+  /// [ArgumentError] when [font] is not one of [fonts].
+  String pathOf(WebFont font) {
+    final face = _faces[font];
+    if (face == null) {
+      throw ArgumentError.value(font.file, 'font', 'is not in this WebFontSet');
+    }
+    return '$folder/${face.$1}';
+  }
 
-  /// The `@font-face` rules, one per line.
+  /// The `@font-face` rules, one per line. They load from `/[folder]`, so
+  /// the site is served from the root of its host.
   String get css => [
     for (final f in fonts)
-      "@font-face{font-family:'${f.family}';font-style:${f.style};"
-          "font-weight:${f.weight};font-display:swap;"
-          "src:url(/${pathOf(f)}) format('woff2')}",
+      "@font-face{font-family:'${_cssString(f.family)}';font-style:${f.style};"
+          'font-weight:${f.weight};font-display:swap;'
+          "src:url('/${_cssString(pathOf(f))}') format('woff2')}",
   ].join('\n');
+
+  static String _cssString(String s) =>
+      s.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
 
   /// Preloads for the faces marked [WebFont.preload].
   List<LinkTag> get preloads => [

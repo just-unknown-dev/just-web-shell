@@ -19,10 +19,8 @@ ShellPage page(String path, String title, String text) {
     description: text,
   );
   return ShellPage(
-    head: PageHead(
-      path: head.path,
-      title: head.title,
-      description: head.description,
+    // The JSON-LD describes the page, so it is added once the head exists.
+    head: head.copyWith(
       jsonLd: [
         JsonLd.organization(
           id: site.publisherId!,
@@ -57,15 +55,15 @@ void main() {
     ],
     notFound: page('/404', 'Not found', 'There is no page here.'),
   );
-  for (final MapEntry(key: path, value: bytes) in shell.build().entries) {
+  final files = shell.build();
+  for (final MapEntry(key: path, value: bytes) in files.entries) {
     print('$path (${bytes.length} bytes)');
   }
   print('');
-  print(
-    utf8.decode(shell.build()['about.html']!).split('\n').take(12).join('\n'),
-  );
+  print(utf8.decode(files['about.html']!).split('\n').take(12).join('\n'));
   print('…');
   print('');
+  print(utf8.decode(files['sitemap.xml']!));
   const rules = HostingRules(redirects: {'/team': '/about'});
   print(const JsonEncoder.withIndent('  ').convert(rules.firebase()));
 }
